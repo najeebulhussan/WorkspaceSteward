@@ -1,0 +1,68 @@
+<Window x:Class="WorkspaceSteward.MainWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Workspace Steward" Width="1230" Height="780" MinWidth="990" MinHeight="640"
+ FontFamily="Segoe UI" FontSize="14" Foreground="#172E40" Background="#F4F7FA" WindowStartupLocation="CenterScreen">
+ <Grid>
+  <Grid.RowDefinitions>
+   <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <DockPanel Background="#132B39" LastChildFill="False">
+   <StackPanel Orientation="Horizontal" Margin="29,18">
+    <Path Data="M0 9 L17 0 34 9 17 18 Z M0 15 L17 24 34 15 34 21 17 30 0 21 Z" Fill="#58E2BF" VerticalAlignment="Center"/>
+    <TextBlock Text="Workspace Steward" Foreground="White" FontSize="20" FontWeight="SemiBold" Margin="14,0" VerticalAlignment="Center"/>
+   </StackPanel>
+   <StackPanel x:Name="Tools" Orientation="Horizontal" DockPanel.Dock="Right" Margin="0,15,28,15">
+    <Button Content="Restore archive" Background="#244253" Foreground="White" Click="Restore"/>
+    <Button x:Name="Again" Content="Rescan" Background="#244253" Foreground="White" Margin="9,0" Click="Rescan" IsEnabled="False"/>
+    <Button Content="Choose folders" Background="#59E2C1" Click="Choose"/>
+   </StackPanel>
+  </DockPanel>
+  <Grid Grid.Row="1" Margin="28,21,28,18">
+   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <StackPanel><TextBlock Text="Projects and folders" Style="{StaticResource Caption}"/><TextBlock x:Name="Found" Text="—" Style="{StaticResource Metric}"/></StackPanel>
+   <StackPanel Grid.Column="1"><TextBlock Text="Logical size" Style="{StaticResource Caption}"/><TextBlock x:Name="Total" Text="—" Style="{StaticResource Metric}"/></StackPanel>
+   <StackPanel Grid.Column="2"><TextBlock Text="Generated folders" Style="{StaticResource Caption}"/><TextBlock x:Name="Generated" Text="—" Style="{StaticResource Metric}"/></StackPanel>
+   <StackPanel Grid.Column="3"><TextBlock Text="Allocated for review" Style="{StaticResource Caption}"/><TextBlock x:Name="Review" Text="—" Foreground="#00796B" Style="{StaticResource Metric}"/></StackPanel>
+  </Grid>
+  <Grid Grid.Row="2" Margin="28,0,28,0">
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <DockPanel x:Name="Navigation" LastChildFill="False">
+    <ListBox x:Name="Tabs" BorderThickness="0" Background="Transparent" SelectionChanged="Switch">
+     <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+     <ListBoxItem Content="Projects"/><ListBoxItem Content="Compare"/><ListBoxItem Content="Storage plan"/>
+     <ListBoxItem Content="Models &amp; data"/><ListBoxItem Content="Diagnostics"/>
+    </ListBox>
+    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+     <TextBlock Text="Filter" VerticalAlignment="Center" Margin="0,0,9,0" Foreground="#546779"/>
+     <TextBox x:Name="Filter" Width="170" Padding="7,4" BorderBrush="#D3DDE5" TextChanged="FilterChanged" AutomationProperties.Name="Filter results"/>
+    </StackPanel>
+   </DockPanel>
+   <Border Grid.Row="1" Background="White" BorderThickness="1" BorderBrush="#DFE7ED" CornerRadius="0,8,8,8" Padding="1">
+    <Grid>
+     <DataGrid x:Name="Rows" SelectionChanged="Selected" MouseDoubleClick="Reveal"/>
+     <StackPanel x:Name="Blank" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <TextBlock x:Name="EmptyTitle" TextAlignment="Center" FontWeight="SemiBold" FontSize="23"/>
+      <TextBlock x:Name="EmptyBody" TextAlignment="Center" Margin="0,9,0,20" Style="{StaticResource Caption}" MaxWidth="570" TextWrapping="Wrap"/>
+      <Button x:Name="Start" Content="Choose workspace folders" Background="#007768" Foreground="White" HorizontalAlignment="Center" Click="Choose" Padding="20,12"/>
+     </StackPanel>
+    </Grid>
+   </Border>
+   <DockPanel Grid.Row="2" Margin="0,16,0,8">
+    <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" Margin="15,0,0,0">
+     <StackPanel x:Name="BudgetBox" Orientation="Horizontal">
+      <TextBox x:Name="Goal" Text="15" Width="60" VerticalContentAlignment="Center" Padding="8,4" BorderBrush="#C1D1D8" AutomationProperties.Name="Goal in gigabytes"/>
+      <Button Content="Plan GB" Click="Plan" Margin="6,0,8,0"/>
+     </StackPanel>
+     <Button x:Name="Open" Content="Show folder" Click="Reveal" Margin="0,0,8,0"/>
+     <Button x:Name="Primary" Content="Compare two" Background="#007768" Foreground="White" Click="Act"/>
+    </StackPanel>
+    <TextBlock x:Name="Detail" TextWrapping="Wrap" FontSize="13" VerticalAlignment="Center" MaxHeight="62" Foreground="#365364"/>
+   </DockPanel>
+  </Grid>
+  <DockPanel Margin="28,7,28,14" Grid.Row="3">
+   <Button x:Name="Cancel" Content="Cancel" DockPanel.Dock="Right" Click="Stop" Padding="12,4" Visibility="Collapsed"/>
+   <ProgressBar x:Name="Progress" IsIndeterminate="True" Width="90" Height="5" Foreground="#008675" Margin="0,0,12,0" Visibility="Collapsed"/>
+   <TextBlock x:Name="Status" TextTrimming="CharacterEllipsis" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+  </DockPanel>
+ </Grid>
+</Window>

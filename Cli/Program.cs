@@ -1,0 +1,93 @@
+using System.Globalization;
+using System.Text.Json;
+using Steward;
+
+var options = args.ToList();
+bool json = options.Remove("--json");
+bool privateScan = options.Remove("--no-history");
+using var stop = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
+const string help = """
+Workspace Steward   /   local workspace analysis for Windows
+  steward scan <folders...> [--no-history] [--json]
+  steward compare <left> <right> [--json]
+  steward plan <folders...> --goal 15GB [--drive C] [--json]
+
+Plans show allocated bytes for review, never guaranteed savings.
+Use the desktop for verified archive and restore. Reports include paths.
+""";
+string? Take(string name)
+{
+    int i = options.IndexOf(name);
+    if (i < 0) return null;
+    if (i + 1 == options.Count) throw new ArgumentException("Missing value for " + name);
+    string value = options[i + 1];
+    options.RemoveRange(i, 2);
+    return value;
+}
+void Print(object result) => Console.WriteLine(JsonSerializer.Serialize(result));
+try
+{
+    if (options.Count == 0 || options[0] is "help" or "--help" or "-h")
+    {
+        Console.WriteLine(help);
+        return 0;
+    }
+    var command = options[0];
+    options.RemoveAt(0);
+    if (command == "compare" && options.Count == 2)
+    {
+        var diffs = Compare.Run(options[0], options[1], stop.Token);
+        if (json) Print(diffs);
+        else
+        {
+            foreach (var d in diffs.Where(d => d.Status != "Identical"))
+                Console.WriteLine($"{d.Status,-12} {d.Relative} {(d.Protected ? "[protected]" : "")}");
+            Console.WriteLine($"{diffs.Count} files inspected, {diffs.Count(d => d.Status == "Identical")} identical. Git and common generated folders excluded.");
+        }
+        return diffs.Any(d => d.Status == "Unverified") ? 2 : 0;
+    }
+    if (command is not ("scan" or "plan")) throw new ArgumentException(help);
+    long goal = 0;
+    string? drive = null;
+    if (command == "plan")
+    {
+        string raw = Take("--goal")?.ToUpperInvariant() ?? "";
+        drive = Take("--drive")?.TrimEnd(':');
+        if (drive != null && (drive.Length != 1 || !char.IsAsciiLetter(drive[0]))) throw new ArgumentException("Expected a drive letter.");
+        if (!raw.EndsWith("GB") || !decimal.TryParse(raw[..^2], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var gb)
+            || gb <= 0) throw new ArgumentException("Use --goal 15GB");
+        goal = checked((long)Math.Ceiling(gb * 1_000_000_000m));
+    }
+    if (options.Count == 0 || options.Any(s => s.StartsWith("--"))) throw new ArgumentException(help);
+    var report = Scanner.Scan(options, stop.Token);
+    if (command == "plan")
+    {
+        var plan = report.Plan(goal, drive);
+        if (json) Print(new { plan.Goal, plan.ForReview, plan.Shortfall, plan.Items, report.Skipped });
+        else
+        {
+            foreach (var item in plan.Items) Console.WriteLine($"{item.Review,12}   {item.Path}");
+            Console.WriteLine($"{Storage.Size(plan.ForReview)} for review. Shortfall {Storage.Size(plan.Shortfall)}. Skipped {report.Skipped}. No changes made.");
+        }
+    }
+    else
+    {
+        if (!privateScan) History.Record(report);
+        if (json) Print(report);
+        else
+        {
+            foreach (var p in report.Projects)
+                Console.WriteLine($"{p.Size,12}  {p.BuildSize,12} generated  {p.Growth,12}  {p.Path}   {p.Family}");
+            foreach (var f in report.Findings) Console.WriteLine($"{f.Kind,-12} {f.Path}   {f.Detail}");
+            Console.WriteLine($"{Storage.Size(report.Bytes)} logical size. Skipped {report.Skipped}.");
+        }
+    }
+    return report.Skipped == 0 ? 0 : 2;
+}
+catch (OperationCanceledException) { return 130; }
+catch (Exception e)
+{
+    Console.Error.WriteLine(json ? JsonSerializer.Serialize(new { error = e.Message }) : e.Message);
+    return 1;
+}
