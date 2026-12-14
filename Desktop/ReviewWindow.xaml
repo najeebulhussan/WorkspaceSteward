@@ -1,0 +1,25 @@
+<Window x:Class="WorkspaceSteward.ReviewWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Review cache cleanup" Width="810" Height="610" MinWidth="660" MinHeight="490"
+ FontFamily="Segoe UI" FontSize="14" Foreground="#172E40" Background="#F4F7FA" WindowStartupLocation="CenterOwner">
+ <DockPanel Margin="24">
+  <StackPanel DockPanel.Dock="Top">
+   <TextBlock Text="Backup verified" FontSize="23" FontWeight="SemiBold" Foreground="#006E61"/>
+   <TextBlock x:Name="Locations" Margin="0,8,0,14" TextWrapping="Wrap"/>
+  </StackPanel>
+  <StackPanel DockPanel.Dock="Bottom">
+   <TextBlock x:Name="Summary" Margin="0,14,0,6" FontSize="16" FontWeight="SemiBold"/>
+   <TextBlock TextWrapping="Wrap" Text="Removing these files bypasses the Recycle Bin. Keep the archive to restore file contents into a new folder. Close running builds and confirm that the listed files are disposable caches."/>
+   <DockPanel Margin="0,16,0,0" LastChildFill="False">
+    <Button DockPanel.Dock="Right" x:Name="Confirm" Content="Remove listed files" Background="#A43229" Foreground="White" Click="Accept" Margin="10,0,0,0"/>
+    <Button DockPanel.Dock="Right" Content="Keep originals" IsDefault="True" IsCancel="True"/>
+   </DockPanel>
+  </StackPanel>
+  <DataGrid x:Name="Items">
+   <DataGrid.Columns>
+    <DataGridTextColumn Header="Relative path" Width="*" Binding="{Binding Relative}"/>
+    <DataGridTextColumn Header="Allocated" Width="122" Binding="{Binding Size}"/>
+   </DataGrid.Columns>
+  </DataGrid>
+ </DockPanel>
+</Window>

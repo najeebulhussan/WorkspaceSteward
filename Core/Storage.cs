@@ -71,7 +71,11 @@ public class Output(string path)
     public long ReviewBytes => Sensitive + Unknown == 0 ? Allocated : 0;
     public string Size => Storage.Size(Bytes);
     public string Review => Storage.Size(ReviewBytes);
-    public string State => Sensitive + Unknown > 0 ? "Hold for inspection" : Shared > 0 ? $"{Shared} shared files excluded" : "Review contents";
+    public long CacheBytes { get; set; }
+    public long Eligible => Sensitive + Unknown == 0 ? CacheBytes : 0;
+    public string CacheSize => Storage.Size(Eligible);
+    public string State => Sensitive + Unknown > 0 ? "Hold for inspection" : Eligible > 0 ? "Backup + cleanup" :
+        Shared > 0 ? $"{Shared} shared files excluded" : "Archive only";
 }
 public class Project(string path)
 {
@@ -93,19 +97,23 @@ public class Project(string path)
 }
 public record Report(List<Project> Projects, List<Finding> Findings, int Skipped)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public SpaceMap Map { get; init; } = new();
     public long Bytes => Projects.Sum(p => p.Bytes);
     public IEnumerable<Output> Candidates => Projects.SelectMany(p => p.Outputs).OrderByDescending(o => o.ReviewBytes);
-    public Budget Plan(long goal, string? drive = null)
+    public Budget Plan(long goal, string? drive = null, bool cleanupOnly = false)
     {
-        var possible = Candidates.Where(o => o.ReviewBytes > 0 &&
-            (drive == null || Path.GetPathRoot(o.Path)!.Equals(drive + @":\", StringComparison.OrdinalIgnoreCase)));
+        long Amount(Output o) => cleanupOnly ? o.Eligible : o.ReviewBytes;
+        var possible = Candidates.Where(o => Amount(o) > 0 &&
+            (drive == null || Path.GetPathRoot(o.Path)!.Equals(drive + @":\", StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(Amount);
         List<Output> selected = [];
         long total = 0;
         foreach (var item in possible)
         {
             if (total >= goal) break;
             selected.Add(item);
-            total += item.ReviewBytes;
+            total += Amount(item);
         }
         return new(goal, total, Math.Max(0, goal - total), selected);
     }

@@ -52,6 +52,7 @@ try
     var report = Scanner.Scan([root, At("work/Atlas")]);
     Assert(report.Skipped == 0 && report.Bytes == new DirectoryInfo(root).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length), "nested and overlapping roots counted once");
     Assert(report.Projects.Count(p => p.Family == "Atlas · 5") == 5, "five related copies");
+    Assert(report.Map.Roots.Single().Bytes == report.Bytes && report.Map.Find(At("work/Atlas"))!.LargestBytes == 90000, "folder rollup and largest file across nested projects");
     Assert(report.Projects.Any(p => p.Kind == "Git link") && report.Projects.Any(p => p.Kind == "Detached HEAD"), "Git links and detached HEAD");
     Assert(report.Candidates.Any(o => o.Shared == 1 && o.Allocated < 16000), "shared allocation excluded");
     Assert(report.Findings.Any(f => f.Kind == "Node") && report.Findings.Any(f => f.Kind == "Python"), "environment diagnostics");
@@ -98,6 +99,74 @@ try
     }
     Reject<InvalidDataException>(() => Recovery.Restore(zip, At("outside")), "path traversal");
     Assert(!File.Exists(At("escape")) && !Directory.Exists(At("bad")) && !Directory.Exists(At("cancel")), "no failed destination published");
+    string cache = "cleanup/__pycache__/";
+    var good = Write(cache + "one.cpython-312.pyc", new string('a', 250000));
+    var changed = Write(cache + "two.cpython-312.pyc", new string('b', 24000));
+    var locked = Write(cache + "three.cpython-312.pyc", new string('c', 24000));
+    var extra = Write(cache + "four.cpython-312.pyc", new string('d', 24000));
+    File.WriteAllText(extra + ":note", "alternate stream");
+    var protectedFile = Write(cache + "important.py", "unsaved work");
+    var sharedCache = Write(cache + "five.cpython-312.pyc", new string('a', 8000));
+    Assert(CreateHardLink(At("sibling.pyc"), sharedCache, IntPtr.Zero), "shared bytecode fixture");
+    var output = Scanner.Scan([At("cleanup")]).Candidates.Single();
+    var bad = Cleanup.Prepare(output, At("bad-clean.zip"));
+    File.WriteAllText(bad.Archive, "changed");
+    Reject<IOException>(() => bad.Apply(), "changed backup blocks cleanup");
+    Assert(File.Exists(good), "source retained after invalid backup");
+    var clean = Cleanup.Prepare(output, At("cache.zip"));
+    Assert(clean.Items.Count == 3 && clean.Expected > 0, $"review excludes source, ADS and hard links ({clean.Items.Count} candidates)");
+    File.WriteAllText(changed, new string('a', 24000));
+    using (var held = File.OpenRead(locked))
+    {
+        var result = clean.Apply();
+        Assert(result.Removed == 1 && result.Retained == 2 && File.Exists(result.Journal), "cleanup retains changed and locked files");
+    }
+    Assert(!File.Exists(good) && File.Exists(changed) && File.Exists(locked) && File.Exists(sharedCache) &&
+        File.Exists(protectedFile) && File.ReadAllText(extra + ":note") == "alternate stream", "only approved file removed");
+    Reject<IOException>(() => clean.Apply(), "single-use approval");
+    Recovery.Restore(clean.Archive, At("recovered"));
+    Assert(File.ReadAllText(At("recovered/one.cpython-312.pyc")) == new string('a', 250000), "restore original bytes after cleanup");
+    Assert(Recovery.Verify(clean.Archive) == 6, "archive verification without restore");
+    Write("trees/repo/.git/HEAD", "ref: refs/heads/main");
+    Write("trees/repo/.git/worktrees/agent/HEAD", "ref: refs/heads/agent-change");
+    Write("trees/repo/.git/worktrees/agent/locked", "active");
+    Write("trees/repo/.git/worktrees/agent/gitdir", At("trees/agent/.git"));
+    Write("trees/agent/.git", "gitdir: ../repo/.git/worktrees/agent");
+    Assert(Scanner.Scan([At("trees/agent")]).Projects.Single().Kind == "Git link", "out-of-scope Git owner stays uninspected");
+    var trees = Scanner.Scan([At("trees")]);
+    Assert(trees.Projects.Any(p => p.Kind == "Worktree") && trees.Findings.Any(f => f.Kind == "Git" &&
+        f.Detail.Contains("locked") && f.Detail.Contains("agent-change")), "worktree backlink, branch and lock");
+    var digest = new string('a', 64);
+    string manifest = "{\"layers\":[{\"digest\":\"sha256:" + digest + "\"}]}";
+    Write("models/manifests/local/example/one/latest", manifest);
+    Write("models/manifests/local/example/two/latest", manifest);
+    Write("models/blobs/sha256-" + digest, "identical");
+    Write("models/.lmstudio/models/example-Q4_K_M.gguf", "identical");
+    Write("models/hub/models--test/blobs/checkpoint", "different");
+    Write("models/Docker/wsl/docker_data.vhdx", "virtual");
+    Write("models/ext4.vhdx", "linux");
+    var modelScan = Scanner.Scan([At("models")]);
+    Assert(modelScan.Findings.Any(f => f.Kind == "Ollama" && f.Detail.Contains("2 observed")), "two model references to one Ollama blob");
+    Assert(modelScan.Findings.Any(f => f.Kind == "Hugging Face") && modelScan.Findings.Any(f => f.Kind == "LM Studio"), "model store layouts");
+    Assert(ToolStorage.CheckCopies(modelScan).Count == 2, "cross-provider content verification");
+    Assert(modelScan.Findings.Count(f => f.Kind is "Docker disk" or "WSL disk") == 2, "virtual disk detection");
+    const string pkg = """{"dependencies":{"app":"1"},"scripts":{"prepare":"never execute"}}""";
+    Write("node/app/package.json", pkg);
+    Write("node/peer/package.json", pkg);
+    Write("node/peer/package-lock.json", """{"packages":{"":{"dependencies":{"app":"2"}}}}""");
+    var node = Scanner.Scan([At("node")]);
+    Assert(node.Findings.Any(f => f.Kind == "npm lock") && node.Findings.Any(f => f.Detail.Contains("differs")) &&
+        node.Findings.Any(f => f.Detail.Contains("hooks")), "npm lock drift and install hooks");
+    Reject<IOException>(() => Doctor.RecoverLock(At("node/app"), At("node/peer")), "reject inconsistent npm lock");
+    Write("node/peer/package-lock.json", """{"packages":{"":{"dependencies":{"app":"1"}}}}""");
+    Assert(File.Exists(Doctor.RecoverLock(At("node/app"), At("node/peer"))), "recover matching missing npm lock");
+    Reject<IOException>(() => Doctor.RecoverLock(At("node/app"), At("node/peer")), "do not replace existing lock");
+    if (args.Length == 2 && args[0] == "--python")
+    {
+        var recovered = await Doctor.CreateEnvironment(At("work/Atlas/.venv"), args[1], default);
+        Assert(File.Exists(Path.Combine(recovered, "Scripts", "python.exe")) &&
+            File.ReadAllText(At("work/Atlas/.venv/pyvenv.cfg")) == "missing", "parallel Python environment");
+    }
     Console.WriteLine($"{passed} checks passed");
 }
 finally { sandbox.Delete(true); }

@@ -12,6 +12,7 @@
     <TextBlock Text="Workspace Steward" Foreground="White" FontSize="20" FontWeight="SemiBold" Margin="14,0" VerticalAlignment="Center"/>
    </StackPanel>
    <StackPanel x:Name="Tools" Orientation="Horizontal" DockPanel.Dock="Right" Margin="0,15,28,15">
+    <Button Content="Tool storage" Background="#244253" Foreground="White" Click="ToolsScan" Margin="0,0,9,0"/>
     <Button Content="Restore archive" Background="#244253" Foreground="White" Click="Restore"/>
     <Button x:Name="Again" Content="Rescan" Background="#244253" Foreground="White" Margin="9,0" Click="Rescan" IsEnabled="False"/>
     <Button Content="Choose folders" Background="#59E2C1" Click="Choose"/>
@@ -22,7 +23,7 @@
    <StackPanel><TextBlock Text="Projects and folders" Style="{StaticResource Caption}"/><TextBlock x:Name="Found" Text="—" Style="{StaticResource Metric}"/></StackPanel>
    <StackPanel Grid.Column="1"><TextBlock Text="Logical size" Style="{StaticResource Caption}"/><TextBlock x:Name="Total" Text="—" Style="{StaticResource Metric}"/></StackPanel>
    <StackPanel Grid.Column="2"><TextBlock Text="Generated folders" Style="{StaticResource Caption}"/><TextBlock x:Name="Generated" Text="—" Style="{StaticResource Metric}"/></StackPanel>
-   <StackPanel Grid.Column="3"><TextBlock Text="Allocated for review" Style="{StaticResource Caption}"/><TextBlock x:Name="Review" Text="—" Foreground="#00796B" Style="{StaticResource Metric}"/></StackPanel>
+   <StackPanel Grid.Column="3"><TextBlock Text="Cache candidates" Style="{StaticResource Caption}"/><TextBlock x:Name="Review" Text="—" Foreground="#00796B" Style="{StaticResource Metric}"/></StackPanel>
   </Grid>
   <Grid Grid.Row="2" Margin="28,0,28,0">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -50,10 +51,12 @@
    <DockPanel Grid.Row="2" Margin="0,16,0,8">
     <StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal" Margin="15,0,0,0">
      <StackPanel x:Name="BudgetBox" Orientation="Horizontal">
+      <ComboBox x:Name="Volumes" Width="73" Margin="0,0,6,0" VerticalContentAlignment="Center" AutomationProperties.Name="Target drive"/>
       <TextBox x:Name="Goal" Text="15" Width="60" VerticalContentAlignment="Center" Padding="8,4" BorderBrush="#C1D1D8" AutomationProperties.Name="Goal in gigabytes"/>
       <Button Content="Plan GB" Click="Plan" Margin="6,0,8,0"/>
      </StackPanel>
      <Button x:Name="Open" Content="Show folder" Click="Reveal" Margin="0,0,8,0"/>
+     <Button x:Name="Secondary" Content="Archive only" Click="ArchiveOnly" Margin="0,0,8,0"/>
      <Button x:Name="Primary" Content="Compare two" Background="#007768" Foreground="White" Click="Act"/>
     </StackPanel>
     <TextBlock x:Name="Detail" TextWrapping="Wrap" FontSize="13" VerticalAlignment="Center" MaxHeight="62" Foreground="#365364"/>

@@ -31,7 +31,9 @@ public static class Scanner
     public static Report Scan(IEnumerable<string> inputs, CancellationToken token = default, IProgress<string>? progress = null)
     {
         List<Project> projects = [];
+        var map = new SpaceMap();
         List<Finding> findings = [];
+        List<FileInfo> manifests = [];
         List<string> roots = [];
         int skipped = 0, count = 0;
         foreach (var path in inputs.Select(Storage.Local).OrderBy(p => p.Length))
@@ -56,6 +58,7 @@ public static class Scanner
             try { entries = new DirectoryInfo(path).GetFileSystemInfos(); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Skip(path, output); continue; }
             var names = entries.Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var folder = map.Visit(path);
             bool inspect = output == null && !git;
             if (inspect && (owner == null || entries.Any(Manifest) ||
                 (depth == 1 && owner.Kind == "Folder" && (entries.Any(e => Source(e.Extension)) || names.Contains("src")))))
@@ -82,16 +85,23 @@ public static class Scanner
                 else if (entries.Any(Manifest)) owner.Kind = "Project";
             }
             var project = owner!;
+            if (depth == 0 && Outputs.Contains(Path.GetFileName(path)))
+            {
+                output = new(path);
+                project.Outputs.Add(output);
+                inspect = false;
+            }
             if (inspect)
             {
+                if (names.Contains("package.json")) findings.AddRange(Doctor.Node(path, names));
                 var locks = new[] { "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb" }.Where(names.Contains).ToArray();
                 if (names.Contains("package.json") && locks.Length > 1)
                     findings.Add(new(path, "Node", $"Conflicting locks ({string.Join(", ", locks)}). Check packageManager and CI before reinstalling."));
                 if (names.Contains("package.json") && !names.Contains("node_modules") && locks.Length > 0 && !names.Contains(".pnp.cjs"))
                     findings.Add(new(path, "Node", "No local node_modules. Check for a workspace install before restoring dependencies."));
             }
-            if (names.Contains("pyvenv.cfg") && !File.Exists(Path.Combine(path, "Scripts", "python.exe")))
-                findings.Add(new(path, "Python", "Environment has no Windows interpreter. Rebuild alongside it with a compatible Python and the project lockfile."));
+            if (!git && names.Contains("pyvenv.cfg") && Doctor.Python(path) is Finding python)
+                findings.Add(python);
             foreach (var item in entries)
             {
                 token.ThrowIfCancellationRequested();
@@ -112,6 +122,7 @@ public static class Scanner
                         continue;
                     }
                     var f = (FileInfo)item;
+                    folder.AddFile(f);
                     project.Bytes += f.Length;
                     project.Files++;
                     if (output != null)
@@ -122,17 +133,22 @@ public static class Scanner
                         var (bytes, shared, unknown) = Storage.Allocation(f.FullName);
                         if (shared) output.Shared++;
                         else if (unknown) output.Unknown++;
-                        else output.Allocated += bytes;
+                        else
+                        {
+                            output.Allocated += bytes;
+                            if (Cleanup.Recognized(output.Path, Path.GetRelativePath(output.Path, f.FullName)))
+                                output.CacheBytes += bytes;
+                        }
                     }
                     if (git || isGit) continue;
-                    if (f.Extension.ToLowerInvariant() is ".gguf" or ".onnx" or ".safetensors" or ".ckpt" or ".pt")
-                        findings.Add(new(f.FullName, "Model", "Model or checkpoint candidate. Ownership and usage unknown.", f.Length));
+                    if (f.FullName.Contains(@"\manifests\", StringComparison.OrdinalIgnoreCase) && f.Extension == "")
+                        manifests.Add(f);
+                    if (ToolStorage.Identify(f) is Finding tool)
+                        findings.Add(tool);
                     else if (inspect && Protected(f))
                         findings.Add(new(f.FullName, "Protected", "Potential credentials, local data or unique work.", f.Length));
-                    else if (inspect && f.Extension.ToLowerInvariant() is ".zip" or ".7z" or ".tar" or ".rar" or ".vhdx")
+                    else if (inspect && f.Extension.ToLowerInvariant() is ".zip" or ".7z" or ".tar" or ".rar")
                         findings.Add(new(f.FullName, "Archive", "Contents not inspected. Keep until independently checked.", f.Length));
-                    else if (inspect && f.Extension.ToLowerInvariant() is ".partial" or ".part" or ".crdownload" or ".incomplete")
-                        findings.Add(new(f.FullName, "Download", "Possibly in progress. Check the owning application.", f.Length));
                     if (inspect && Source(f.Extension))
                     {
                         if (project.Sources.Count < 2000) project.Sources.Add(Path.GetRelativePath(project.Path, f.FullName));
@@ -145,8 +161,13 @@ public static class Scanner
         }
         projects.RemoveAll(p => p.Files == 0 && p.Kind == "Folder");
         Group(projects);
+        GitReview.Inspect(projects, findings, token);
+        ToolStorage.ResolveModels(findings, manifests, token);
         token.ThrowIfCancellationRequested();
-        return new(projects.OrderByDescending(p => p.Bytes).ToList(), findings.OrderByDescending(f => f.Bytes).ToList(), skipped);
+        map.Finish();
+        foreach (var cache in map.Roots.Where(r => ToolStorage.PackageCache(r.Path)))
+            findings.Add(new(cache.Path, "Package cache", $"Shared download cache. Inspect {cache.Files:N0} files in Storage explorer and manage with the owning package manager.", cache.Bytes));
+        return new(projects.OrderByDescending(p => p.Bytes).ToList(), findings.OrderByDescending(f => f.Bytes).ToList(), skipped) { Map = map };
     }
 
     static void Group(List<Project> projects)

@@ -11,7 +11,12 @@ const string help = """
 Workspace Steward   /   local workspace analysis for Windows
   steward scan <folders...> [--no-history] [--json]
   steward compare <left> <right> [--json]
-  steward plan <folders...> --goal 15GB [--drive C] [--json]
+  steward plan <folders...> --goal 15GB [--drive C] [--cleanup-only] [--json]
+  steward models <folders...> [--verify] [--json]
+  steward doctor <folders...> [--json]
+  steward tree <folders...> [--json]
+  steward tools [--json]
+  steward verify <archive.zip> [--json]
 
 Plans show allocated bytes for review, never guaranteed savings.
 Use the desktop for verified archive and restore. Reports include paths.
@@ -47,7 +52,23 @@ try
         }
         return diffs.Any(d => d.Status == "Unverified") ? 2 : 0;
     }
-    if (command is not ("scan" or "plan")) throw new ArgumentException(help);
+    if (command == "verify" && options.Count == 1)
+    {
+        var count = Recovery.Verify(options[0], stop.Token);
+        if (json) Print(new { verified = count });
+        else Console.WriteLine($"{count} files verified.");
+        return 0;
+    }
+    if (command == "tools" && options.Count == 0)
+    {
+        var paths = ToolStorage.Locations();
+        if (json) Print(paths);
+        else foreach (var p in paths) Console.WriteLine(p);
+        return 0;
+    }
+    if (command is not ("scan" or "plan" or "doctor" or "models" or "tree")) throw new ArgumentException(help);
+    bool verifyModels = command == "models" && options.Remove("--verify");
+    bool cleanupOnly = command == "plan" && options.Remove("--cleanup-only");
     long goal = 0;
     string? drive = null;
     if (command == "plan")
@@ -63,13 +84,29 @@ try
     var report = Scanner.Scan(options, stop.Token);
     if (command == "plan")
     {
-        var plan = report.Plan(goal, drive);
+        var plan = report.Plan(goal, drive, cleanupOnly);
         if (json) Print(new { plan.Goal, plan.ForReview, plan.Shortfall, plan.Items, report.Skipped });
         else
         {
-            foreach (var item in plan.Items) Console.WriteLine($"{item.Review,12}   {item.Path}");
+            foreach (var item in plan.Items) Console.WriteLine($"{(cleanupOnly ? item.CacheSize : item.Review),12}   {item.Path}");
             Console.WriteLine($"{Storage.Size(plan.ForReview)} for review. Shortfall {Storage.Size(plan.Shortfall)}. Skipped {report.Skipped}. No changes made.");
         }
+    }
+    else if (command == "tree")
+    {
+        var folders = report.Map.Roots.SelectMany(r => r.Children.Prepend(r)).OrderByDescending(f => f.Bytes)
+            .Select(f => new { f.Path, f.Bytes, f.Direct, f.Files, f.Largest, f.LargestBytes });
+        if (json) Print(new { folders, report.Skipped });
+        else foreach (var f in folders) Console.WriteLine($"{Storage.Size(f.Bytes),12} {f.Files,8}  {f.Path}  {f.Largest}");
+    }
+    else if (command is "models" or "doctor")
+    {
+        var findings = report.Findings.Where(f => command == "doctor" ? Doctor.Diagnostic(f) :
+            ToolStorage.Model(f) || f.Kind is "Download" or "WSL disk" or "Docker disk" or "Virtual disk").ToList();
+        if (verifyModels) findings.InsertRange(0, ToolStorage.CheckCopies(report, stop.Token));
+        if (json) Print(new { findings, report.Skipped });
+        else foreach (var f in findings) Console.WriteLine($"{f.Kind,-14} {f.Size,12}  {f.Path}   {f.Detail}");
+        if (findings.Any(f => f.Kind == "Unverified")) return 2;
     }
     else
     {

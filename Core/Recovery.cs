@@ -98,6 +98,12 @@ public static class Recovery
         return receipt.Count;
     }
 
+    public static int Verify(string archive, CancellationToken token = default)
+    {
+        using var file = File.OpenRead(Storage.Local(archive));
+        return Read(file, null, token).Count;
+    }
+
     public static int Restore(string archive, string requested, CancellationToken token = default)
     {
         string target = Destination(requested);
@@ -115,7 +121,7 @@ public static class Recovery
         return receipt.Count;
     }
 
-    static List<Entry> Read(Stream file, string? output, CancellationToken token)
+    internal static List<Entry> Read(Stream file, string? output, CancellationToken token)
     {
         using var zip = new ZipArchive(file, ZipArchiveMode.Read, true);
         var data = zip.GetEntry("receipt.json") ?? throw new InvalidDataException("No Steward receipt found.");

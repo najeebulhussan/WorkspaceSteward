@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 Push-Location $PSScriptRoot
 try {
-    $output = Join-Path $PSScriptRoot "artifacts\WorkspaceSteward-win-x64"
+    $output = Join-Path $PSScriptRoot "artifacts\WorkspaceSteward-0.2.0-win-x64"
     if (Test-Path -LiteralPath $output) { throw "Move the previous package folder before packaging." }
     dotnet build WorkspaceSteward.slnx -c Release -m:1
     if ($LASTEXITCODE -ne 0) { throw "Build failed" }
