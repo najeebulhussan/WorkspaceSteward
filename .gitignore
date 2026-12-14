@@ -7,4 +7,5 @@ artifacts/
 *.zip
 *.log
 *.tmp
+*_wpftmp.csproj
 .env*

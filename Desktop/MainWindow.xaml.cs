@@ -26,7 +26,15 @@ public partial class MainWindow : Window
         Status.Text = "Local analysis   /   No folders selected";
         Closing += (_, _) => pending?.Cancel();
         var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
-        if (args.Length > 0) Loaded += (_, _) => Scan(args);
+        if (args is ["--space"]) Loaded += (_, _) => OpenSpaceMaker();
+        else if (args.Length > 0) Loaded += (_, _) => Scan(args);
+    }
+
+    void MakeRoom(object sender, RoutedEventArgs e) => OpenSpaceMaker();
+    void OpenSpaceMaker()
+    {
+        try { new SpaceMakerWindow { Owner = this }.ShowDialog(); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Space Maker"); }
     }
 
     static Visibility Show(bool yes) => yes ? Visibility.Visible : Visibility.Collapsed;

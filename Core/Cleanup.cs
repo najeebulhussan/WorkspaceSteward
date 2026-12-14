@@ -156,18 +156,18 @@ public sealed class Cleanup
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    struct HandleInfo
+    internal struct HandleInfo
     {
         public uint Flags, CreatedLo, CreatedHi, AccessLo, AccessHi, WriteLo, WriteHi, Volume, SizeHi, SizeLo, Links, High, Low;
     }
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    static extern SafeFileHandle CreateFileW(string path, uint access, uint sharing, IntPtr security, uint creation, uint flags, IntPtr template);
+    internal static extern SafeFileHandle CreateFileW(string path, uint access, uint sharing, IntPtr security, uint creation, uint flags, IntPtr template);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    static extern uint GetFinalPathNameByHandleW(SafeFileHandle file, StringBuilder name, int size, int flags);
+    internal static extern uint GetFinalPathNameByHandleW(SafeFileHandle file, StringBuilder name, int size, int flags);
     [DllImport("kernel32.dll")]
-    static extern bool GetFileInformationByHandle(SafeFileHandle file, out HandleInfo info);
+    internal static extern bool GetFileInformationByHandle(SafeFileHandle file, out HandleInfo info);
     [DllImport("kernel32.dll")]
-    static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int level, [Out] byte[] buffer, int size);
+    internal static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int level, [Out] byte[] buffer, int size);
     [DllImport("kernel32.dll")]
-    static extern bool SetFileInformationByHandle(SafeFileHandle file, int level, byte[] buffer, int size);
+    internal static extern bool SetFileInformationByHandle(SafeFileHandle file, int level, byte[] buffer, int size);
 }

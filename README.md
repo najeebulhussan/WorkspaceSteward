@@ -2,9 +2,21 @@
 
 A Windows desktop app and command-line scanner for people who keep multiple copies of code, experiment with coding agents and run local AI models.
 
-**0.2.0 · Windows x64 · local analysis and reviewed cleanup**
+**0.3.0 · Windows x64 · C: Space Maker, local analysis and reviewed cleanup**
 
 Find the one migration that exists only in a backup. Check whether two equal-size files actually match. See where dependencies and build output are growing. Export unique work or make a verified recovery archive before deciding what to do next.
+
+## C: Space Maker
+
+Launch **WorkspaceSteward.exe** and select **C: Space Maker**, or start it with **--space**. The free-space meter refreshes every five seconds. Its change since opening includes other programs. Storage results are snapshots. Run a fresh scan after changing settings or using another cleanup utility.
+
+1. Enter a target amount of **free space** in decimal GB. If the goal is 20 GB and 5 GB is free, the gap is 15 GB. The remaining gap assumes every eligible file can be processed. It excludes Windows-managed storage, shared allocations and unsupported files. Drive readings and estimates use binary GiB and MiB.
+2. Select **Scan C:**. The targeted scan checks known caches, developer tools, virtual disks, app installations and Windows locations. **Deep scan** adds read-only size analysis of additional drive and current-user directories. It may take several minutes. Inaccessible paths, links and offline data are skipped. Logical size can count shared data more than once. The results do not account for every byte on the volume.
+3. Select **Review cache** for recognized browser cache payloads, shader caches, NuGet HTTP data or old npm debug logs. Close the owning app. The default threshold is seven days since creation and modification. npm logs always require at least 30 days. Select specific rows or use **Select to goal** to choose the largest visible candidates within this category. Review the final paths. **Permanently clear** bypasses the Recycle Bin with no backup. Cache data may be downloaded again. Cookies, sign-in stores and browser history are outside these rules.
+4. Select **Review move** for eligible top-level installers, archives, media, old temporary files or crash dumps. Large downloads and recordings require 25 MiB and seven days. Stale temporary logs and .tmp files require 30 days. Crash dumps require at least 14 days. Choose a private folder on another fixed NTFS volume. The app creates a new directory with a receipt and ordinary files, validates SHA-256 and the Zone.Identifier stream when present, then releases the original through its checked file handle. Other named streams, hard links and busy files are withheld. Destination folder permissions apply. Existing shortcuts may break. To undo, move the files back using the original paths in the receipt. Failed or interrupted transfers may leave a copy or .partial file. Verify both locations before retrying.
+5. Check Windows-managed items separately through [Windows storage settings](https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings) or [Disk Cleanup](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cleanmgr). The app does not remove operating system files, change hibernation settings or empty the Recycle Bin. **Check local Docker usage** requests [docker system df](https://docs.docker.com/reference/cli/docker/system/df/) from the local named pipe only. Reclaimable space inside Docker may differ from host free space. Use Docker Desktop to manage the virtual disk.
+
+Space Maker requires a fresh in-memory review before each operation. Confirmation expires after ten minutes. Cancellation stops further changes. Cache operation logs are under %LOCALAPPDATA%\WorkspaceSteward\Receipts. Transfer receipts are beside the new files. They contain local paths. The separate project cleanup workflow below retains its ZIP backup.
 
 ## Use the desktop
 
@@ -33,18 +45,19 @@ For **npm lock**, choose a trusted donor project. The app requires an identical 
 
 ## CLI
 
-From the package directory in PowerShell, use the CLI under **cli**.
+From the package directory in PowerShell, use **steward.exe** alongside the desktop app. The CLI never applies a space plan. The space report omits individual candidate filenames.
 
 ~~~powershell
-.\cli\steward.exe scan "D:\Projects" "E:\Experiments" --json --no-history
-.\cli\steward.exe compare "D:\Projects\Atlas" "D:\Projects\Atlas - final"
-.\cli\steward.exe plan "D:\Projects" --drive D --goal 15GB --json
-.\cli\steward.exe plan "D:\Projects" --goal 5GB --cleanup-only --json
-.\cli\steward.exe tree "D:\Projects" --json
-.\cli\steward.exe models "E:\Models" --verify --json
-.\cli\steward.exe tools --json
-.\cli\steward.exe doctor "D:\Projects" --json
-.\cli\steward.exe verify "E:\Backups\cache.zip" --json
+.\steward.exe space --drive C --free 20GB --days 7 --deep --json
+.\steward.exe scan "D:\Projects" "E:\Experiments" --json --no-history
+.\steward.exe compare "D:\Projects\Atlas" "D:\Projects\Atlas - final"
+.\steward.exe plan "D:\Projects" --drive D --goal 15GB --json
+.\steward.exe plan "D:\Projects" --goal 5GB --cleanup-only --json
+.\steward.exe tree "D:\Projects" --json
+.\steward.exe models "E:\Models" --verify --json
+.\steward.exe tools --json
+.\steward.exe doctor "D:\Projects" --json
+.\steward.exe verify "E:\Backups\cache.zip" --json
 ~~~
 
 All commands accept **--json**. Reports contain local paths and filenames. Review them before sharing. Exit codes are 0 for success, 1 for errors, 2 for partial scans or unreadable comparisons and 130 for cancellation. Use Ctrl+C to cancel. The desktop also accepts folder paths as launch arguments.

@@ -17,6 +17,7 @@ Workspace Steward   /   local workspace analysis for Windows
   steward tree <folders...> [--json]
   steward tools [--json]
   steward verify <archive.zip> [--json]
+  steward space [--drive C] [--free 20GB] [--days 14] [--deep] [--json]
 
 Plans show allocated bytes for review, never guaranteed savings.
 Use the desktop for verified archive and restore. Reports include paths.
@@ -40,6 +41,26 @@ try
     }
     var command = options[0];
     options.RemoveAt(0);
+    if (command == "space")
+    {
+        var volume = Take("--drive") ?? "C";
+        var deep = options.Remove("--deep");
+        var days = int.Parse(Take("--days") ?? "14", CultureInfo.InvariantCulture);
+        var rawTarget = (Take("--free") ?? "20GB").ToUpperInvariant();
+        if (options.Count > 0 || !rawTarget.EndsWith("GB") ||
+            !decimal.TryParse(rawTarget[..^2], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var target) || target <= 0)
+            throw new ArgumentException("Use space --drive C --free 20GB");
+        var space = SpaceMaker.Scan(volume, checked((long)Math.Ceiling(target * 1_000_000_000)), stop.Token, deep: deep, days: days);
+        if (json) Print(space);
+        else
+        {
+            Console.WriteLine($"{space.Drive}  {Storage.Size(space.Free)} free of {Storage.Size(space.Capacity)}. Need {Storage.Size(space.Needed)} more.");
+            foreach (var area in space.Areas)
+                Console.WriteLine($"{area.Size,12} logical  {area.Review,12} candidate  {area.Next,-18} {area.Name}");
+            Console.WriteLine($"Cache {Storage.Size(space.Cache)}. Movable {Storage.Size(space.Movable)}. Remaining gap {Storage.Size(space.Shortfall)}. Skipped {space.Skipped}. No changes made.");
+        }
+        return space.Skipped == 0 ? 0 : 2;
+    }
     if (command == "compare" && options.Count == 2)
     {
         var diffs = Compare.Run(options[0], options[1], stop.Token);

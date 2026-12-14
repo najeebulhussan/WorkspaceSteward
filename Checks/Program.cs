@@ -161,7 +161,8 @@ try
     Write("node/peer/package-lock.json", """{"packages":{"":{"dependencies":{"app":"1"}}}}""");
     Assert(File.Exists(Doctor.RecoverLock(At("node/app"), At("node/peer"))), "recover matching missing npm lock");
     Reject<IOException>(() => Doctor.RecoverLock(At("node/app"), At("node/peer")), "do not replace existing lock");
-    if (args.Length == 2 && args[0] == "--python")
+    SpaceChecks.Run(sandbox.FullName, Assert, args);
+    if (args.Length >= 2 && args[0] == "--python")
     {
         var recovered = await Doctor.CreateEnvironment(At("work/Atlas/.venv"), args[1], default);
         Assert(File.Exists(Path.Combine(recovered, "Scripts", "python.exe")) &&

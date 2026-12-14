@@ -1,0 +1,98 @@
+<Window x:Class="WorkspaceSteward.SpaceMakerWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:WorkspaceSteward"
+ Title="C: Space Maker  ·  Workspace Steward" Width="1200" Height="800" MinWidth="1030" MinHeight="680"
+ Background="#F2F6F8" Foreground="#183244" FontFamily="Segoe UI" FontSize="14" WindowStartupLocation="CenterOwner">
+ <Grid>
+  <Grid.RowDefinitions>
+   <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <Border Background="#122C3C" Padding="28,21,28,22">
+   <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="1.55*"/><ColumnDefinition Width="1*"/><ColumnDefinition Width="1*"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
+    <StackPanel Margin="0,0,30,0">
+     <TextBlock x:Name="DiskLabel" Text="C:    /    SPACE MAKER" Foreground="#72E1C7" FontSize="13" FontWeight="Bold"/>
+     <TextBlock Text="Reading drive…" x:Name="Free" Foreground="White" Style="{StaticResource Metric}"/>
+     <ProgressBar x:Name="Gauge" Margin="0,10,0,7" Height="7" Background="#315164" Foreground="#59D8BD" BorderThickness="0"/>
+     <TextBlock x:Name="Trend" Foreground="#BCD3DD" FontSize="12"/>
+    </StackPanel>
+    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+     <TextBlock Text="Cache candidates" Foreground="#BCD3DD"/>
+     <TextBlock x:Name="Cache" Text="—" Style="{StaticResource Metric}" Foreground="#76E5C5"/>
+     <TextBlock Text="Review before clearing" Foreground="#BCD3DD" FontSize="12" Margin="0,8,0,0"/>
+    </StackPanel>
+    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+     <TextBlock Text="Files you can move" Foreground="#BCD3DD"/>
+     <TextBlock x:Name="Moves" Text="—" Style="{StaticResource Metric}" Foreground="White"/>
+     <TextBlock Text="To another NTFS drive" Foreground="#BCD3DD" FontSize="12" Margin="0,8,0,0"/>
+    </StackPanel>
+    <StackPanel Grid.Column="3" VerticalAlignment="Center">
+     <TextBlock Text="Remaining gap" Foreground="#BCD3DD"/>
+     <TextBlock x:Name="Gap" Text="—" Style="{StaticResource Metric}" Foreground="#FFCE8E"/>
+     <TextBlock Text="If all candidates qualify" Foreground="#BCD3DD" FontSize="12" Margin="0,8,0,0"/>
+    </StackPanel>
+   </Grid>
+  </Border>
+  <DockPanel Grid.Row="1" Margin="24,14" LastChildFill="False">
+   <StackPanel Orientation="Horizontal" x:Name="Parameters">
+    <TextBlock Text="Free space goal" VerticalAlignment="Center" Margin="0,0,9,0"/>
+    <TextBox x:Name="Goal" Width="54" Text="20" VerticalContentAlignment="Center" Padding="8,4" TextChanged="TargetChanged" BorderBrush="#C6D5DD" AutomationProperties.Name="Target free GB"/>
+    <TextBlock Text="GB" VerticalAlignment="Center" Margin="6,0,22,0"/>
+    <TextBlock Text="Cache age" VerticalAlignment="Center" Margin="0,0,9,0"/>
+    <ComboBox x:Name="Days" Width="102" VerticalContentAlignment="Center" SelectedIndex="1" AutomationProperties.Name="Cache minimum age">
+     <ComboBoxItem Content="1 day" Tag="1"/><ComboBoxItem Content="7 days" Tag="7"/><ComboBoxItem Content="14 days" Tag="14"/><ComboBoxItem Content="30 days" Tag="30"/>
+    </ComboBox>
+    <CheckBox x:Name="Deep" Content="Deep scan" Margin="16,0" VerticalAlignment="Center" ToolTip="Include top-level folders, your profile and application storage. Can take several minutes."/>
+    <Button x:Name="Scan" Content="Scan C:" Background="#007768" Foreground="White" Click="StartScan"/>
+   </StackPanel>
+   <Button DockPanel.Dock="Right" x:Name="Cancel" Content="Cancel" Visibility="Collapsed" Click="Stop"/>
+   <Button DockPanel.Dock="Right" Content="Windows cleanup" Tag="storagerecommendations" Click="WindowsSettings" Margin="0,0,9,0"/>
+  </DockPanel>
+  <Grid Grid.Row="2" Margin="24,0,24,0">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="280"/></Grid.ColumnDefinitions>
+   <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <DockPanel Margin="0,0,0,9">
+     <Button x:Name="Back" Content="All areas" DockPanel.Dock="Left" Click="Home" Visibility="Collapsed" Padding="10,5" Margin="0,0,10,0"/>
+     <TextBox x:Name="Filter" DockPanel.Dock="Right" Width="152" Margin="10,0,0,0" Padding="8,5" BorderBrush="#C6D5DD" TextChanged="FilterRows" AutomationProperties.Name="Filter list"/>
+     <TextBlock DockPanel.Dock="Right" Text="Filter" VerticalAlignment="Center" Foreground="#546779"/>
+     <TextBlock x:Name="Heading" Text="Storage categories" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+    </DockPanel>
+    <local:SpaceGrid x:Name="Items" Style="{StaticResource {x:Type DataGrid}}" Grid.Row="1" SelectionMode="Single"/>
+    <StackPanel Grid.Row="1" VerticalAlignment="Center" x:Name="Intro">
+     <TextBlock Text="Find room on your Windows drive" FontWeight="SemiBold" FontSize="21" HorizontalAlignment="Center"/>
+     <TextBlock Text="Scan common storage locations. No files change during a scan." Margin="0,10,0,0" HorizontalAlignment="Center" Style="{StaticResource Caption}"/>
+    </StackPanel>
+    <DockPanel Grid.Row="2" Margin="0,12,0,0" x:Name="Controls">
+     <Button x:Name="ActionButton" DockPanel.Dock="Right" Content="Review" Click="Action" IsEnabled="False" Foreground="White" Background="#007768"/>
+     <Button x:Name="Pick" DockPanel.Dock="Right" Content="Select to goal" Click="ToGoal" Margin="0,0,8,0" Visibility="Collapsed"/>
+     <TextBlock x:Name="Selection" Text="Select a category for details." TextWrapping="Wrap" Foreground="#466477" VerticalAlignment="Center"/>
+    </DockPanel>
+   </Grid>
+   <Border Grid.Column="1" Background="White" CornerRadius="9" Padding="17" Margin="16,0,0,0">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+     <StackPanel>
+      <TextBlock x:Name="FocusName" Text="Space plan" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+      <TextBlock x:Name="Need" Margin="0,7,0,10" TextWrapping="Wrap" Foreground="#007768" FontWeight="SemiBold"/>
+      <TextBlock x:Name="Hint" Text="Start with old caches. Moving large files needs free space on a second drive." TextWrapping="Wrap" Foreground="#344F64" FontSize="13"/>
+      <TextBlock x:Name="Location" Margin="0,8" TextWrapping="Wrap" FontSize="12" Foreground="#617580"/>
+      <Button x:Name="RevealPath" Content="Show in Explorer" Click="ShowFolder" Background="#E9F3F3" Visibility="Collapsed"/>
+      <Button x:Name="Docker" Content="Check local Docker usage" Click="DockerUsage" Background="#E9F3F3" Visibility="Collapsed" Margin="0,7,0,0"/>
+      <Separator Margin="0,14"/>
+      <TextBlock Text="Other local drives" FontWeight="SemiBold"/>
+      <TextBlock x:Name="Targets" TextWrapping="Wrap" Margin="0,6,0,12" FontSize="13"/>
+      <TextBlock Text="Windows controls" FontWeight="SemiBold" Margin="0,3,0,6"/>
+      <Button Content="Disk Cleanup for C:" Click="DiskCleanup" Background="#F0F5F8" Margin="0,3" Padding="10,7"/>
+      <Button Content="Review Recycle Bin" Click="OpenBin" Background="#F0F5F8" Margin="0,3" Padding="10,7"/>
+      <Button Content="Storage Sense" Tag="storagepolicies" Click="WindowsSettings" Background="#F0F5F8" Margin="0,3" Padding="10,7"/>
+      <Button Content="Installed apps" Tag="appsfeatures" Click="WindowsSettings" Background="#F0F5F8" Margin="0,3" Padding="10,7"/>
+      <Button Content="Change save locations" Tag="savelocations" Click="WindowsSettings" Background="#F0F5F8" Margin="0,3" Padding="10,7"/>
+     </StackPanel>
+    </ScrollViewer>
+   </Border>
+  </Grid>
+  <DockPanel Grid.Row="3" Margin="24,14">
+   <ProgressBar x:Name="Busy" Width="80" IsIndeterminate="True" Height="5" Visibility="Collapsed" Margin="0,0,10,0"/>
+   <TextBlock x:Name="Status" Text="Local, read-only scan   /   No administrator access required" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis"/>
+  </DockPanel>
+ </Grid>
+</Window>
